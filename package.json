@@ -1,0 +1,22 @@
+{
+  "name": "taskmarket-market-visualizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A live, read-only dashboard of Taskmarket's public market data on Tempo and Base. Made for a paid Taskmarket bounty; not an official Taskmarket product.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "check": "node scripts/check-numbers.mjs",
+    "deploy": "npx --yes vercel@latest --prod"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "next": "15.5.29",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  }
+}

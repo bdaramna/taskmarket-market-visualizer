@@ -1,0 +1,34 @@
+Taskmarket live market visualizer: entry notes
+
+Live URL:   <fill in after deploy>
+Repo URL:   <fill in after pushing>
+
+Stack
+- Next.js 15 (App Router), React 19, hand-drawn SVG charts, next/og for share images.
+- Hosted on Vercel. No database, no analytics, no wallet code, no cookies.
+
+Endpoints used (all from https://api.taskmarket.dev, fetched on the server only)
+- /api/market/stats?chainId=4217 and ?chainId=8453 (headline numbers)
+- /api/tasks/stats (total tasks, total rewards posted)
+- /api/stats/breakdowns (tasks by status and mode, actors by type)
+- /api/stats/platform-time-series?range=7d|30d|90d&bucket=day and range=all&bucket=week
+- /api/stats/activity-heatmap?range=7d|30d|90d|all&dimension=hourOfWeek
+- /api/stats/activity-feed?limit=50
+- /api/tasks?chainId=4217|8453&sort=newest&limit=100&cursor=... (every page, both chains)
+
+How and how often it refreshes
+- The page is regenerated on the server from fresh API data at most every 5 minutes and served from the CDN cache in between (cache of at least 60 seconds).
+- The live feed is read through /api/feed, cached for 60 seconds, and the page re-reads it every 60 seconds.
+- A GitHub Actions schedule (.github/workflows/keep-fresh.yml) requests the site every 15 minutes, so the data is never more than about 20 minutes old even with no visitors. Well within the hourly requirement.
+- The page shows a visible "Data as of" time; /api/data serves the exact snapshot behind it.
+
+Deploy command
+- npx vercel --prod
+
+Tools and models used
+- Written with Claude (Anthropic), in Claude Code.
+
+Credits and licences
+- Code: MIT.
+- Taskmarket mark and lockup, fonts (Instrument Serif, Inter Tight, Departure Mono): from the Taskmarket brand kit; fonts under the SIL Open Font License 1.1.
+- Nothing else from third parties.

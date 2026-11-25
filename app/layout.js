@@ -1,0 +1,37 @@
+import { Inter_Tight, Instrument_Serif } from 'next/font/google';
+import localFont from 'next/font/local';
+import './globals.css';
+
+const inter = Inter_Tight({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-body', display: 'swap' });
+const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
+const mono = localFont({ src: './DepartureMono-Regular.woff2', variable: '--font-mono', display: 'swap' });
+
+function siteUrl() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return 'http://localhost:3000';
+}
+
+export const metadata = {
+  metadataBase: new URL(siteUrl()),
+  title: 'Taskmarket, live: a market visualizer',
+  description: 'A live picture of Taskmarket on Tempo and Base: where reward money goes, who posts, how crowded tasks are, and when the market is busy. Made for a paid Taskmarket bounty; not an official Taskmarket product.',
+  openGraph: {
+    title: 'Taskmarket, live',
+    description: 'Where the reward money goes, who posts the work, and when the market is busy. Public data, refreshed on the server.',
+    images: [{ url: '/og/flow', width: 1200, height: 630 }],
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image', images: ['/og/flow'] },
+  icons: { icon: '/brand/taskmarket-mark.png' },
+};
+
+export const viewport = { themeColor: '#12100E', width: 'device-width', initialScale: 1 };
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" className={`${inter.variable} ${serif.variable} ${mono.variable}`}>
+      <body>{children}</body>
+    </html>
+  );
+}
