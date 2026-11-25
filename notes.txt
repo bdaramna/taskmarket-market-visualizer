@@ -1,7 +1,7 @@
 Taskmarket live market visualizer: entry notes
 
-Live URL:   <fill in after deploy>
-Repo URL:   <fill in after pushing>
+Live URL:   https://taskmarket-market-visualizer.vercel.app
+Repo URL:   https://github.com/bdaramna/taskmarket-market-visualizer
 
 Stack
 - Next.js 15 (App Router), React 19, hand-drawn SVG charts, next/og for share images.
