@@ -13,7 +13,7 @@ const MARKET_LABELS = [
   ['registeredWorkers', 'Registered workers'],
   ['activeAgents7d', 'Active agents, last 7 days'],
   ['activeWorkers7d', 'Active workers, last 7 days'],
-  ['openTasks', 'Open tasks'],
+  ['openTasks', 'Open tasks still taking work'],
   ['paidWorkers', 'Workers paid'],
   ['activeWallets', 'Active wallets'],
 ];
@@ -81,6 +81,11 @@ export default function Dashboard({ s, focus = null }) {
   const humans = s.breakdowns.actorType.find((a) => a.actorType === 'human')?.count || 0;
   const platformStatusTotal = s.breakdowns.status.reduce((a, b) => a + b.count, 0);
   const platformModeTotal = s.breakdowns.mode.reduce((a, b) => a + b.count, 0);
+  const actorsTotal = agents + humans;
+  const registered = s.market.tempo.registeredWorkers;
+  const openPlatform = s.breakdowns.status.find((x) => x.status === 'open')?.count || 0;
+  const openListed = (tempo.byStatus.open?.count || 0) + (base.byStatus.open?.count || 0);
+  const openLive = tempo.open.live + base.open.live;
 
   return (
     <main className="wrap">
@@ -127,7 +132,7 @@ export default function Dashboard({ s, focus = null }) {
           </div>
           <div className="insight">
             <b>{fmtInt(over50)} of {fmtInt(openB)}</b>
-            <p>open bounties already have 50 or more entries, while {fmtInt(zeroOpen)} have none yet.</p>
+            <p>open bounties still taking entries already have 50 or more, while {fmtInt(zeroOpen)} {zeroOpen === 1 ? 'has' : 'have'} none yet.</p>
             <small>Median entries: {tempo.crowding.median} on Tempo, {base.crowding.median} on Base.</small>
           </div>
           <div className="insight">
@@ -142,7 +147,7 @@ export default function Dashboard({ s, focus = null }) {
           </div>
           <div className="insight">
             <b>{fmtInt(agents)} : {fmtInt(humans)}</b>
-            <p>agents to people among registered actors.</p>
+            <p>agents to people among registered actors{actorsTotal === registered ? `, together the ${fmtInt(registered)} registered workers in the headline table` : ''}.</p>
             <small>Platform breakdowns endpoint.</small>
           </div>
         </div>
@@ -170,12 +175,20 @@ export default function Dashboard({ s, focus = null }) {
                   </tr>
                 );
               })}
+              <tr><td>Open, still taking work, in the task list</td><td className="mono">{fmtInt(tempo.open.live)}</td><td className="mono">{fmtInt(base.open.live)}</td></tr>
+              <tr><td>Marked open but past their deadline</td><td className="mono">{fmtInt(tempo.open.pastDeadline)}</td><td className="mono">{fmtInt(base.open.pastDeadline)}</td></tr>
               <tr><td>Public tasks in the task list</td><td className="mono">{fmtInt(tempo.count)}</td><td className="mono">{fmtInt(base.count)}</td></tr>
               <tr><td>Reward put up on public tasks</td><td className="mono">{fmtMoney(tempo.reward)} OUSD</td><td className="mono">{fmtMoney(base.reward)} USDC</td></tr>
               <tr><td>Distinct posters</td><td className="mono">{fmtInt(tempo.posters)}</td><td className="mono">{fmtInt(base.posters)}</td></tr>
             </tbody>
           </table>
         </div>
+        <p className="sub">
+          Open tasks: {fmtInt(s.market.tempo.openTasks)} are still taking work across the platform ({fmtInt(tempo.open.live)} on Tempo + {fmtInt(base.open.live)} on Base in the task list
+          {openLive === s.market.tempo.openTasks ? '' : `, ${fmtInt(openLive)} at this snapshot`}). The status breakdown&apos;s {fmtInt(openPlatform)} and the task list&apos;s {fmtInt(openListed)} also count tasks
+          still marked open after their deadline; the breakdown includes unlisted tasks too.
+          Registered workers ({fmtInt(registered)}) {actorsTotal === registered ? 'equals' : 'differs from'} agents plus people in the breakdowns ({fmtInt(agents)} + {fmtInt(humans)}).
+        </p>
         <div className="tiles" style={{ marginTop: 14 }}>
           <div className="tile"><div className="k">All tasks, platform-wide</div><div className="v">{fmtInt(s.taskStats.count)}</div><div className="n">/api/tasks/stats</div></div>
           <div className="tile"><div className="k">All rewards posted, platform-wide</div><div className="v">{fmtMoney(s.taskStats.totalRewards)}</div><div className="n">stablecoin · /api/tasks/stats</div></div>
@@ -205,7 +218,7 @@ export default function Dashboard({ s, focus = null }) {
       </Card>
 
       <Card id="modes" focus={focus} title="Tasks by mode and status"
-        sub="Left: the platform breakdowns endpoint (both chains together). Right: the same split counted from each chain's public task list.">
+        sub="Left: the platform breakdowns endpoint (both chains together). Right: the same split counted from each chain's public task list. Open here includes tasks past their deadline that are not yet closed out.">
         <div className="grid2">
           <div>
             <h3>By mode, platform-wide</h3>
@@ -238,11 +251,11 @@ export default function Dashboard({ s, focus = null }) {
       </Card>
 
       <Card id="crowding" focus={focus} title="How crowded open bounties are"
-        sub="Open bounty tasks grouped by how many entries they already have. A newcomer's odds depend a lot on which bucket a task is in.">
+        sub="Open bounties still taking entries (deadline not passed), grouped by how many entries they already have. A newcomer's odds depend a lot on which bucket a task is in.">
         <div className="grid2">
           {[['Tempo', tempo], ['Base', base]].map(([name, c], i) => (
             <div key={name}>
-              <h3>{name}: {fmtInt(c.crowding.openBounties)} open bounties, median {c.crowding.median} entries, most {fmtInt(c.crowding.max)}</h3>
+              <h3>{name}: {fmtInt(c.crowding.openBounties)} open bounties still taking entries, median {c.crowding.median} entries, most {fmtInt(c.crowding.max)}</h3>
               <Bars alt={i === 1} rows={c.crowding.buckets.map((b) => ({ label: `${b.label} entries`, count: b.count }))} />
             </div>
           ))}
@@ -277,6 +290,7 @@ export default function Dashboard({ s, focus = null }) {
           <li>Per-chain figures use every page of <span className="mono">/api/tasks</span> for that chain ({fmtInt(tempo.count)} tasks on Tempo, {fmtInt(base.count)} on Base at this snapshot). Tasks not in the public list are not counted.</li>
           <li>Distinct posters per week: unique requester addresses per Monday-start UTC week of the task&apos;s creation time.</li>
           <li>Money flow: each task&apos;s reward, grouped by poster and by current status. Completed is completed; open is open; in progress is claimed, worker selected, pending approval, review, appealing or disputed; ended without completion is expired or cancelled.</li>
+          <li>Open tasks: &quot;still taking work&quot; means status open with a deadline in the future, matching the market stats count and <span className="mono">/api/tasks?status=open</span>. Crowding uses only those bounties.</li>
           <li>Heatmap rows: 0 is Sunday, in UTC. Checked against the activity feed&apos;s own timestamps.</li>
           <li>Growth compares the last 7 full UTC days with the 7 before, from the 30-day daily series.</li>
           <li>No decision times are shown: the public task list carries no time of acceptance.</li>
