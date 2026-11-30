@@ -1,11 +1,19 @@
 Taskmarket live market visualizer: entry notes
 
 Live URL:   https://taskmarket-market-visualizer.vercel.app
-Repo URL:   https://github.com/bdaramna/taskmarket-market-visualizer
+Repo URL:   https://github.com/bdaramna/taskmarket-market-visualizer  (MIT)
+
+Views (each has its own link and its own live share card, 1200x630 PNG at /og/<view>)
+- Money flow, the hero: /view/flow. Every public task's reward from the posters who put it up to the wallets that won it (top 6 posters and everyone else; top 6 winners, other winners, not paid yet, ended unpaid), per chain.
+- The swarm: /view/swarm. Entries arriving on the six busiest open tasks over the last 24 hours, one dot per entry from the activity feed, plus entries per hour.
+- Speed: /view/speed. Time to first entry and time to decision, one dot per task.
+- Growth: /view/growth. Last 7 days against the 7 before, by mode, chain and poster.
+- Also: /view/numbers (headline numbers), /view/trends (over time, 7d/30d/90d/all), /view/posters (distinct posters per week, from the task list), /view/modes, /view/crowding, /view/heatmap, /view/feed (live feed).
+- The exact snapshot behind every page: /api/data
 
 Stack
-- Next.js 15 (App Router), React 19, hand-drawn SVG charts, next/og for share images.
-- Hosted on Vercel. No database, no analytics, no wallet code, no cookies.
+- Next.js 15 (App Router), React 19, hand-drawn SVG charts, next/og for share cards.
+- Hosted on Vercel. No database, no analytics, no tracking, no wallet code, no cookies.
 
 Endpoints used (all from https://api.taskmarket.dev, fetched on the server only)
 - /api/market/stats?chainId=4217 and ?chainId=8453 (headline numbers)
@@ -13,14 +21,27 @@ Endpoints used (all from https://api.taskmarket.dev, fetched on the server only)
 - /api/stats/breakdowns (tasks by status and mode, actors by type)
 - /api/stats/platform-time-series?range=7d|30d|90d&bucket=day and range=all&bucket=week
 - /api/stats/activity-heatmap?range=7d|30d|90d|all&dimension=hourOfWeek
-- /api/stats/activity-feed?limit=50
+- /api/stats/activity-feed?limit=50&cursor=... (live feed, and 24 hours of history for the swarm and time to first entry)
 - /api/tasks?chainId=4217|8453&sort=newest&limit=100&cursor=... (every page, both chains)
+- /api/tasks/{id} (award settledAt, for time to decision)
+The time-series, breakdowns, heatmap and feed endpoints return the same platform-wide answer whatever chainId is sent, so per-chain splits come from each chain's task list.
 
 How and how often it refreshes
-- The page is regenerated on the server from fresh API data at most every 5 minutes and served from the CDN cache in between (cache of at least 60 seconds).
-- The live feed is read through /api/feed, cached for 60 seconds, and the page re-reads it every 60 seconds.
-- A GitHub Actions schedule (.github/workflows/keep-fresh.yml) requests the site every 15 minutes, so the data is never more than about 20 minutes old even with no visitors. Well within the hourly requirement.
-- The page shows a visible "Data as of" time; /api/data serves the exact snapshot behind it.
+- One server-side snapshot feeds every page. It is cached for 2 minutes, then rebuilt in the background on the next request.
+- Any request that finds the snapshot more than 10 minutes old rebuilds it before answering, so no page is ever served with data more than 10 minutes old, visitors or not.
+- A GitHub Actions job (.github/workflows/keep-fresh.yml) calls /api/refresh and reads every page every 10 minutes, so the snapshot stays fresh with no visitors. GitHub runs schedules late on quiet repos, so the job is one long loop on a fixed 10-minute clock that starts its own successor.
+- The live feed is re-read through /api/feed every 60 seconds (cached 60 seconds).
+- Every page shows "Data as of" with the snapshot time and its age. If the API does not answer, the last good snapshot is shown with its own time.
+
+Methods, briefly (full notes on the page and in the README)
+- Money flow: a completed task's whole reward is credited to its primary award (primaryAward.workerAddress in /api/tasks). Tasks with more than one award are not split; the page says how many there are.
+- Time to first entry: tasks posted in the last 24 hours, from createdAt to the first entry, claim, pitch or bid in the activity feed.
+- Time to decision: the 50 most recently posted completed tasks, from createdAt to the primary award's settledAt (the feed has no award event).
+- Wallets are shortened addresses only; no names are attached.
+
+Checks (CI, on every push: .github/workflows/ci.yml)
+- scripts/check-numbers.mjs compares 20+ numbers displayed on the page with the API, worked out again from scratch.
+- Every share card is checked to be a 1200x630 PNG; screenshots of every view at 390, 800 and 1440 px; Lighthouse mobile; a build from a fresh clone.
 
 Deploy command
 - npx vercel --prod

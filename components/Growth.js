@@ -63,20 +63,17 @@ export default function Growth({ wow }) {
               ))}
             </tbody>
           </table>
-          <table className="num" style={{ marginTop: 14 }}>
-            <thead><tr><th>By chain</th><th>Tasks</th><th>Posters</th><th>Winners</th><th>Reward</th></tr></thead>
-            <tbody>
-              {Object.entries(wow.byChain).map(([c, v]) => (
-                <tr key={c}>
-                  <td>{chainName[c] || c}</td>
-                  <td className="mono">{fmtInt(v.cur.tasks)} <Delta cur={v.cur.tasks} prev={v.prev.tasks} /></td>
-                  <td className="mono">{fmtInt(v.cur.posters || 0)} <Delta cur={v.cur.posters || 0} prev={v.prev.posters || 0} /></td>
-                  <td className="mono">{fmtInt(v.cur.winners || 0)} <Delta cur={v.cur.winners || 0} prev={v.prev.winners || 0} /></td>
-                  <td className="mono">{fmtMoney(v.cur.reward, 0)} {asset[c]} <Delta cur={v.cur.reward} prev={v.prev.reward} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="chain-tiles">
+            {Object.entries(wow.byChain).map(([c, v]) => (
+              <div className="tile" key={c}>
+                <div className="k">{chainName[c] || c}, last 7 days</div>
+                {[['tasks', v.cur.tasks, v.prev.tasks, fmtInt], ['posters', v.cur.posters || 0, v.prev.posters || 0, fmtInt],
+                  ['winners', v.cur.winners || 0, v.prev.winners || 0, fmtInt], [asset[c], v.cur.reward, v.prev.reward, (x) => fmtMoney(x, 0)]].map(([k, cur, prev, f]) => (
+                  <div className="kv" key={k}><span className="mono">{f(cur)}</span> <span className="muted">{k}</span> <Delta cur={cur} prev={prev} /></div>
+                ))}
+              </div>
+            ))}
+          </div>
           <p className="sub">
             Winners: distinct primary-award wallets on completed tasks posted in each window.{' '}
             {fmtInt(wow.activePosters[0])} wallets posted this week ({fmtInt(wow.activePosters[1])} the week before); {fmtInt(wow.returning)} posted in both,
@@ -89,13 +86,13 @@ export default function Growth({ wow }) {
           <h3 style={{ marginTop: 14 }}>Posters who grew most (reward put up)</h3>
           <div style={{ overflowX: 'auto' }}>
             <table className="num">
-              <thead><tr><th>Poster</th><th>This week</th><th>Before</th><th>Tasks</th></tr></thead>
+              <thead><tr><th>Poster</th><th>Reward, this week ← before</th><th>Tasks</th></tr></thead>
               <tbody>
                 {wow.movers.map((p) => (
                   <tr key={`${p.chain}${p.label}`}>
                     <td className="mono">{p.label} <span className="tag">{chainName[p.chain]}</span>{p.isNew && <span className="tag">first week</span>}</td>
-                    <td className="mono">{fmtMoney(p.cur.reward, 0)}</td><td className="mono muted">{fmtMoney(p.prev.reward, 0)}</td>
-                    <td className="mono">{fmtInt(p.cur.tasks)} <Delta cur={p.cur.tasks} prev={p.prev.tasks} /></td>
+                    <td className="mono">{fmtMoney(p.cur.reward, 0)} <span className="muted">← {fmtMoney(p.prev.reward, 0)}</span></td>
+                    <td className="mono">{fmtInt(p.cur.tasks)}<Delta cur={p.cur.tasks} prev={p.prev.tasks} /></td>
                   </tr>
                 ))}
               </tbody>

@@ -8,6 +8,7 @@ const KIND_COLOR = { winner: '#E74079', others: '#D9A097', pending: '#EFE9E2', e
 const CHAR = 7.2; // Departure Mono at 12px is about 7.2px per character.
 
 const money0 = (n) => Math.round(n).toLocaleString('en-US');
+const tasksN = (n) => `${fmtInt(n)} ${n === 1 ? 'task' : 'tasks'}`;
 
 // Picks the longest second line that fits the label column.
 function fit(options, width) {
@@ -17,7 +18,8 @@ function fit(options, width) {
 
 function layout(flow, W, asset) {
   const narrow = W < 600;
-  const H = narrow ? 470 : 480;
+  const TOP = 26; // room for the column headings
+  const H = (narrow ? 470 : 480);
   const NODE = narrow ? 8 : 12, GAP = narrow ? 6 : 8, LGAP = 34;
   const labelW = Math.round(narrow ? Math.max(96, W * 0.27) : Math.min(230, W * 0.23));
   const x0 = labelW + 8;
@@ -44,9 +46,10 @@ function layout(flow, W, asset) {
   const R = place(flow.right);
   const lineW = labelW - 4;
   L.forEach((n) => {
+    n.line1 = n.short && n.label.length * CHAR > lineW ? n.short : n.label;
     n.line2 = fit([
-      `${fmtMoney(n.value)} ${asset} · ${fmtInt(n.tasks)} tasks`,
-      `${money0(n.value)} ${asset} · ${fmtInt(n.tasks)} tasks`,
+      `${fmtMoney(n.value)} ${asset} · ${tasksN(n.tasks)}`,
+      `${money0(n.value)} ${asset} · ${tasksN(n.tasks)}`,
       `${money0(n.value)} ${asset}`,
       money0(n.value),
     ], lineW);
@@ -54,9 +57,10 @@ function layout(flow, W, asset) {
   R.forEach((n) => {
     n.line1 = n.hint && !narrow ? `${n.label}: ${n.hint}` : n.label;
     if (n.line1.length * CHAR > lineW) n.line1 = n.label;
+    if (n.line1.length * CHAR > lineW && n.short) n.line1 = n.short;
     n.line2 = fit([
-      `${fmtMoney(n.value)} ${asset} · ${fmtInt(n.tasks)} tasks · ${fmtPct(n.value / total)}`,
-      `${money0(n.value)} ${asset} · ${fmtInt(n.tasks)} tasks`,
+      `${fmtMoney(n.value)} ${asset} · ${tasksN(n.tasks)} · ${fmtPct(n.value / total)}`,
+      `${money0(n.value)} ${asset} · ${tasksN(n.tasks)}`,
       `${money0(n.value)} ${asset}`,
       money0(n.value),
     ], lineW);
@@ -76,7 +80,7 @@ function layout(flow, W, asset) {
     const d = `M${x0 + NODE},${ya} C${mx},${ya} ${mx},${yb} ${x1},${yb} L${x1},${yb + h} C${mx},${yb + h} ${mx},${ya + h} ${x0 + NODE},${ya + h} Z`;
     ribbons.push({ d, l: e.l, r: e.r, v: e.v, n: e.n, color: KIND_COLOR[r.kind] });
   }
-  return { W, H, NODE, x0, x1, L, R, ribbons, narrow };
+  return { W, H: H + TOP, TOP, NODE, x0, x1, L, R, ribbons, narrow };
 }
 
 function useWidth(fallback) {
@@ -118,8 +122,9 @@ export default function Flow({ chains, meta }) {
       <div className="chart flow-wrap" ref={ref}>
         <svg className="flow-svg" width={g.W} height={g.H} viewBox={`0 0 ${g.W} ${g.H}`} role="img"
           aria-label={`Reward money on ${m.name}: from the posters who put it up to the wallets that won it`}>
-          <text x={g.x0 + g.NODE / 2} y={10} textAnchor="middle" className="lbl-head">Posters</text>
-          <text x={g.x1 + g.NODE / 2} y={10} textAnchor="middle" className="lbl-head">Winners</text>
+          <text x={g.x0 + g.NODE} y={11} textAnchor="end" className="lbl-head">Posters</text>
+          <text x={g.x1} y={11} className="lbl-head">Winners</text>
+          <g transform={`translate(0 ${g.TOP})`}>
           {g.ribbons.map((rb, i) => (
             <path key={i} className="ribbon" d={rb.d} fill={rb.color} opacity={on(rb) ? (hover ? 0.62 : 0.34) : 0.05}>
               <title>{`${g.L[rb.l].label} → ${g.R[rb.r].label}: ${fmtMoney(rb.v)} ${m.asset} on ${fmtInt(rb.n)} tasks`}</title>
@@ -129,7 +134,7 @@ export default function Flow({ chains, meta }) {
             <g key={n.id} onMouseEnter={() => setHover({ side: 'l', i })} onMouseLeave={() => setHover(null)}
               onClick={() => setHover((h) => (h && h.side === 'l' && h.i === i ? null : { side: 'l', i }))}>
               <rect x={g.x0} y={n.y} width={g.NODE} height={n.h} rx="2" fill="#FFF6E8" />
-              <text x={g.x0 - 8} y={n.ly - 2} textAnchor="end" className="mono">{n.label}</text>
+              <text x={g.x0 - 8} y={n.ly - 2} textAnchor="end" className="mono">{n.line1}</text>
               <text x={g.x0 - 8} y={n.ly + 12} textAnchor="end" className="lbl-muted">{n.line2}</text>
             </g>
           ))}
@@ -141,6 +146,7 @@ export default function Flow({ chains, meta }) {
               <text x={g.x1 + g.NODE + 8} y={n.ly + 12} className="lbl-muted">{n.line2}</text>
             </g>
           ))}
+          </g>
         </svg>
       </div>
       <p className="sub">

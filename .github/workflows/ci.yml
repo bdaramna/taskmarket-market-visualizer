@@ -46,9 +46,14 @@ jobs:
           curl -s -o /dev/null -w "home again %{http_code} %{time_total}s\n" "$TARGET/"
           curl -s "$TARGET/api/data" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log("asOf",d.asOf,"buildMs",d.buildMs,"bytes",s.length,"feed events",d.speed.firstEntry.events)})'
       - name: 20+ displayed numbers match the live API
-        run: node scripts/check-numbers.mjs "$TARGET" --min 20 --tries 3 | tee numbers.txt
+        run: |
+          set -o pipefail
+          sleep 30   # let the API's rate window from the first build pass
+          node scripts/check-numbers.mjs "$TARGET" --min 20 --tries 3 | tee numbers.txt
       - name: Share cards
-        run: node scripts/ci/og-check.mjs "$TARGET" | tee og.txt
+        run: |
+          set -o pipefail
+          node scripts/ci/og-check.mjs "$TARGET" | tee og.txt
       - name: Tools for screenshots and Lighthouse (CI only)
         run: |
           npm i --no-save --no-audit --no-fund playwright@1.49.1 lighthouse@12.2.1
@@ -56,11 +61,13 @@ jobs:
       - name: Screenshots at 390, 800 and 1440 px
         run: node scripts/ci/shots.mjs "$TARGET" shots
       - name: Lighthouse mobile, 3 runs
+        if: always()
         run: |
           for i in 1 2 3; do
             npx lighthouse "$TARGET/" --only-categories=performance --output=json --output-path=lh-$i.json \
               --chrome-flags="--headless=new --no-sandbox" --quiet || true
           done
+          set -o pipefail
           node scripts/ci/lh-summary.mjs lh-1.json lh-2.json lh-3.json | tee lighthouse.txt
           head -1 lighthouse.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Server log

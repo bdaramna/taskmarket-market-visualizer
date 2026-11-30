@@ -14,13 +14,20 @@ const MIN = opt('min', 20), TRIES = opt('tries', 3);
 const API = 'https://api.taskmarket.dev';
 const UA = { 'user-agent': 'taskmarket-visualizer-check', accept: 'application/json' };
 
+// Polite: one request at a time, and on 429 (too many requests) wait as the API asks.
 async function get(u, json = true) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 7; i++) {
+    let wait = 1000 * (i + 1);
     try {
       const r = await fetch(u, { headers: UA, cache: 'no-store' });
+      if (r.status === 429) {
+        const ra = Number(r.headers.get('retry-after'));
+        wait = Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : 5000 * (i + 1);
+        throw new Error(`${u} answered 429`);
+      }
       if (!r.ok) throw new Error(`${u} answered ${r.status}`);
       return json ? r.json() : r.text();
-    } catch (e) { if (i === 2) throw e; await new Promise((r) => setTimeout(r, 1000 * (i + 1))); }
+    } catch (e) { if (i === 6) throw e; await new Promise((r) => setTimeout(r, wait)); }
   }
 }
 const units = (m) => Number(BigInt(m || '0')) / 1e6;
@@ -53,14 +60,13 @@ function shown(html) {
 
 async function apiTruth(keys) {
   const need = (p) => keys.some((k) => k.startsWith(p));
-  const [mT, mB, ts, br, tT, tB] = await Promise.all([
-    get(`${API}/api/market/stats?chainId=4217`),
-    get(`${API}/api/market/stats?chainId=8453`),
-    get(`${API}/api/tasks/stats`),
-    get(`${API}/api/stats/breakdowns`),
-    need('chain.') || need('flow.') ? allTasks(4217) : [],
-    need('chain.') || need('flow.') ? allTasks(8453) : [],
-  ]);
+  // Fast-moving numbers first, then the slower full task lists.
+  const mT = await get(`${API}/api/market/stats?chainId=4217`);
+  const mB = await get(`${API}/api/market/stats?chainId=8453`);
+  const ts = await get(`${API}/api/tasks/stats`);
+  const br = await get(`${API}/api/stats/breakdowns`);
+  const tT = need('chain.') || need('flow.') ? await allTasks(4217) : [];
+  const tB = need('chain.') || need('flow.') ? await allTasks(8453) : [];
   const truth = {};
   for (const [c, m] of [['tempo', mT], ['base', mB]]) for (const [k, v] of Object.entries(m)) if (typeof v === 'number') truth[`market.${c}.${k}`] = v;
   truth['taskStats.count'] = ts.count;

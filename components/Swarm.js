@@ -4,7 +4,7 @@ import { fmtInt, fmtMoney, fmtDateTime } from '../lib/format';
 // Each task is a target; each dot is one entry from the activity feed. The first entries
 // sit on the outside and the latest at the centre, so the swarm closes in over time.
 // Dots fly in once on load (CSS only; off when the reader prefers reduced motion).
-const R = 80, C = 100;
+const R = 84, C = 100, HUB = 27;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 function recency(m) {
@@ -30,7 +30,7 @@ function Hive({ t, asset, index }) {
         {t.dots.map((d, i) => {
           // Oldest first: i = 0 is the outermost dot; the newest is nearest the centre.
           const k = n - i;
-          const rad = R * Math.sqrt(k / n) * 0.96 + 4;
+          const rad = HUB + (R - HUB) * Math.sqrt(k / n);
           const ang = k * GOLDEN + index;
           const x = C + rad * Math.cos(ang), y = C + rad * Math.sin(ang);
           const col = recency(d.m);
@@ -42,8 +42,9 @@ function Hive({ t, asset, index }) {
             </circle>
           );
         })}
-        <text x={C} y={C - 2} textAnchor="middle" className="hive-v">{fmtInt(t.entries24h)}</text>
-        <text x={C} y={C + 14} textAnchor="middle" className="hive-k">entries, 24 h</text>
+        <circle cx={C} cy={C} r={HUB - 5} className="hive-hub" />
+        <text x={C} y={C + 3} textAnchor="middle" className="hive-v">{fmtInt(t.entries24h)}</text>
+        <text x={C} y={C + 13} textAnchor="middle" className="hive-k">in 24 h</text>
       </svg>
       <figcaption>
         <a href={`https://taskmarket.dev/tasks/${t.id}`} target="_blank" rel="noopener noreferrer">{t.title}</a>
