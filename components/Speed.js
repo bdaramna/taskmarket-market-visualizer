@@ -69,7 +69,7 @@ export default function Speed({ speed }) {
         dots={f.dots.map((x) => x.m)} lo={0.05} hi={1440} median={f.median} color="#E74079"
         ticks={[[0.1, '6 s'], [1, '1 min'], [10, '10 min'], [60, '1 h'], [600, '10 h']]}
         buckets={[...f.buckets, { label: 'no entry yet', count: f.none }]}
-        note={`From each task's createdAt (/api/tasks) to its first entry, claim, pitch or bid in the activity feed, which this page reads back to ${fmtDateTime(f.windowFrom)} (${fmtInt(f.events)} events). Only tasks posted inside that window are counted, so none is missing its first entry. ${f.none ? `${fmtInt(f.none)} of them have no entry yet${f.noneOver1h ? `, ${fmtInt(f.noneOver1h)} after more than an hour` : ''}.` : 'Every one of them has had an entry.'}`} />
+        note={`From each task's createdAt (/api/tasks) to its first entry, claim, pitch or bid in the activity feed, which this page reads back to ${fmtDateTime(f.windowFrom)} (${fmtInt(f.events)} events). Only tasks posted inside that window are counted, so none is missing its first entry. ${f.none ? `${fmtInt(f.none)} of them ${f.none === 1 ? 'has' : 'have'} no entry yet${f.noneOver1h ? `, ${fmtInt(f.noneOver1h)} after more than an hour` : ''}.` : 'Every one of them has had an entry.'}`} />
       <Panel title="Time to decision"
         big={fmtH(d.median)} bigKey="speed.decision.median" bigRaw={d.median == null ? '' : d.median.toFixed(3)}
         line={`median from posting to the paid award, over the ${fmtInt(d.n)} most recently posted completed tasks. Half fall between ${fmtH(d.p25)} and ${fmtH(d.p75)}.`}

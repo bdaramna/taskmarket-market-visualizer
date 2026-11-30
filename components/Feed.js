@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useUrlParam, Seg } from './useUrlParam';
-import { shortAddr, fmtMoney } from '../lib/format';
+import { shortAddr, fmtMoney, cleanTitle } from '../lib/format';
 
 const TYPE = {
   task_created: 'posted', task_submitted: 'entry on', task_claimed: 'claimed',
@@ -66,7 +66,7 @@ export default function Feed({ initial, initialAsOf }) {
               <span className="when mono">{ago(i.timestamp, now)}</span>
               <span className="what">
                 <span className="mono muted">{shortAddr(i.actor)}</span> {TYPE[i.type] || i.type}{' '}
-                <a href={`https://taskmarket.dev/tasks/${i.taskId}`} target="_blank" rel="noopener noreferrer">{i.taskTitle || i.taskId}</a>
+                <a href={`https://taskmarket.dev/tasks/${i.taskId}`} target="_blank" rel="noopener noreferrer">{cleanTitle(i.taskTitle) || i.taskId}</a>
                 {i.amount ? <span className="mono"> · {fmtMoney(Number(i.amount) / 1e6)}</span> : null}
               </span>
               <span className="chain">{CHAIN[i.chainId] || i.chainId}</span>
