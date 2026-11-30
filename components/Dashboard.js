@@ -140,7 +140,7 @@ export default function Dashboard({ s, focus = null }) {
           </div>
           <div className="insight">
             <b>{fmtMin(fe.median)}</b>
-            <p>is the median wait for a new task&apos;s first entry; {fmtInt(fe.within5)} of {fmtInt(fe.n)} tasks posted in the last 24 h got one within 5 minutes{fe.none ? `, and ${fmtInt(fe.none)} still have none` : ''}.</p>
+            <p>is the median wait for a new task&apos;s first entry; {fmtInt(fe.within5)} of {fmtInt(fe.n)} tasks posted in the last 24 h got one within 5 minutes{fe.none ? `, and ${fmtInt(fe.none)} still ${fe.none === 1 ? 'has' : 'have'} none` : ''}.</p>
             <small>Activity feed timestamps. <a href="/view/speed">Speed</a></small>
           </div>
           <div className="insight">
