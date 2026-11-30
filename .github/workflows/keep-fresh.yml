@@ -49,6 +49,9 @@ jobs:
           }
           while [ "$(date +%s)" -lt "$end" ]; do
             warm
+            # Follow the interval the site itself states (freshness.refreshMin in /api/data).
+            m=$(curl -s --max-time 30 "$SITE/api/data" | grep -o '"refreshMin":[0-9]*' | head -1 | cut -d: -f2)
+            [ -n "$m" ] && EVERY=$(( m * 60 ))
             now=$(date +%s); next=$(( (now / EVERY + 1) * EVERY ))
             [ "$next" -ge "$end" ] && break
             sleep $(( next - now ))
