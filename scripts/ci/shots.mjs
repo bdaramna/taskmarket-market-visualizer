@@ -55,13 +55,18 @@ for (const w of WIDTHS) {
 
 // Hero image: the top of the home page at 1200x630, as a share-size picture.
 {
+  // 1500x788 CSS px at 0.8 scale = a 1200x630 PNG with the whole flow card in it.
+  const big = await browser.newContext({ viewport: { width: 1500, height: 788 }, deviceScaleFactor: 0.8, reducedMotion: 'reduce' });
+  const hp = await big.newPage();
+  await hp.goto(`${base}/view/flow`, { waitUntil: 'networkidle' });
+  await hp.addStyleTag({ content: '#flow .share{display:none} #flow > p.sub{display:none}' });
+  await hp.waitForTimeout(800);
+  await hp.evaluate(() => { const el = document.querySelector('#flow'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 14); });
+  await hp.waitForTimeout(300);
+  await hp.screenshot({ path: `${out}/hero.png` });
+  await big.close();
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const p = await ctx.newPage();
-  await p.goto(`${base}/view/flow`, { waitUntil: 'networkidle' });
-  await p.waitForTimeout(800);
-  await p.evaluate(() => { const el = document.querySelector('#flow'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 12); });
-  await p.waitForTimeout(300);
-  await p.screenshot({ path: `${out}/hero.png` });
   await p.goto(`${base}/`, { waitUntil: 'networkidle' });
   await p.waitForTimeout(800);
   await p.screenshot({ path: `${out}/hero-home.png` });
