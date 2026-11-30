@@ -1,9 +1,11 @@
 # Makes the small self-hosted web fonts in app/fonts/ from the Taskmarket brand kit's
 # font files (SIL Open Font License), so builds never depend on a font service.
-# Run it by hand; it uploads the .woff2 files as an artifact to commit.
+# Runs by hand or when this file changes; it uploads the .woff2 files as an artifact to commit.
 name: fonts
 on:
   workflow_dispatch:
+  push:
+    paths: ['.github/workflows/fonts.yml']
 permissions:
   contents: read
 jobs:
