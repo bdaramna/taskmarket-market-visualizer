@@ -4,8 +4,8 @@
 //
 // Usage: node scripts/check-numbers.mjs https://your-site.example [--min 20] [--tries 3]
 // Exit code 0 only if at least --min numbers were compared and all of them match on one try.
-// The API moves on, so the script first asks the site to refresh (/api/refresh), then reads
-// the page and the API at the same moment, and tries again after a minute if a number moved.
+// The API moves on while a snapshot is built, so each number is checked against the API
+// read just before and just after the site rebuilds (see below).
 
 const args = process.argv.slice(2);
 const site = (args.find((a) => !a.startsWith('--')) || 'http://localhost:3000').replace(/\/$/, '');
@@ -94,25 +94,46 @@ const textMatches = (text, v) => {
   return Number.isFinite(num) && (Math.abs(num - v) < 0.005 || Math.abs(num - Math.round(v)) < 0.5);
 };
 
+// Each try: read the API, make the site rebuild its snapshot, read the page, read the API
+// again. The page's snapshot was built between the two API reads, so each number must lie
+// between (or equal) what the API said before and after. That is "the API as of the page's
+// data-as-of time", give or take the seconds a build takes on a busy market.
+async function rebuild() {
+  for (let i = 0; i < 4; i++) {
+    const r = await get(`${site}/api/refresh`);
+    console.log(`refresh: ${JSON.stringify(r)}`);
+    if (r.rebuilt) return r;
+    await new Promise((res) => setTimeout(res, Math.max(1, 62 - (r.ageSeconds || 0)) * 1000));
+  }
+  return null;
+}
+
 let best = null;
 for (let attempt = 1; attempt <= TRIES; attempt++) {
-  try { const r = await get(`${site}/api/refresh`); console.log(`refresh: ${JSON.stringify(r)}`); } catch (e) { console.log(`refresh failed: ${e.message}`); }
+  const first = shown(await get(`${site}/`, false));
+  const keys = first.map((i) => i.key);
+  const before = await apiTruth(keys);
+  const t0 = new Date().toISOString();
+  await rebuild();
   const html = await get(`${site}/`, false);
   const asOf = /data-asof="([^"]+)"/.exec(html)?.[1];
   const items = shown(html);
-  const truth = await apiTruth(items.map((i) => i.key));
+  const after = await apiTruth(items.map((i) => i.key));
+  const t1 = new Date().toISOString();
   const rows = items.map((i) => {
-    const api = truth[i.key];
-    const same = api !== undefined && Math.abs(i.value - api) < 0.005;
-    return { ...i, api, same, fmtOk: textMatches(i.text, i.value) };
-  }).filter((r) => r.api !== undefined);
+    const a = before[i.key], b = after[i.key];
+    if (a === undefined || b === undefined) return null;
+    const lo = Math.min(a, b) - 0.005, hi = Math.max(a, b) + 0.005;
+    return { ...i, a, b, same: i.value >= lo && i.value <= hi, fmtOk: textMatches(i.text, i.value) };
+  }).filter(Boolean);
   const ok = rows.filter((r) => r.same && r.fmtOk).length;
-  console.log(`\nTry ${attempt}: page data as of ${asOf}, API read at ${new Date().toISOString()}`);
-  for (const r of rows) console.log(`${r.same && r.fmtOk ? 'same' : 'DIFF'}  ${r.key}: page shows "${r.text}" (${r.value}), API now ${r.api}${r.fmtOk ? '' : '  [text does not match value]'}`);
+  const fresh = asOf && asOf >= t0 && asOf <= t1;
+  console.log(`\nTry ${attempt}: API read at ${t0} and ${t1}; page data as of ${asOf}${fresh ? ' (built between the two reads)' : ' (NOT built between the reads)'}`);
+  for (const r of rows) console.log(`${r.same && r.fmtOk ? 'same' : 'DIFF'}  ${r.key}: page shows "${r.text}" (${r.value}); API ${r.a === r.b ? r.a : `${r.a} before, ${r.b} after`}${r.fmtOk ? '' : '  [text does not match value]'}`);
   console.log(`${ok}/${rows.length} displayed numbers match the API.`);
   if (!best || ok > best.ok) best = { ok, n: rows.length };
-  if (rows.length >= MIN && ok === rows.length) { console.log(`PASS: ${ok} numbers checked (minimum ${MIN}).`); process.exit(0); }
-  if (attempt < TRIES) await new Promise((r) => setTimeout(r, 65000));
+  if (fresh && rows.length >= MIN && ok === rows.length) { console.log(`PASS: ${ok} numbers checked (minimum ${MIN}).`); process.exit(0); }
+  if (attempt < TRIES) await new Promise((r) => setTimeout(r, 5000));
 }
 console.log(`FAIL: best try matched ${best.ok}/${best.n} (minimum ${MIN}, all must match).`);
 process.exit(1);

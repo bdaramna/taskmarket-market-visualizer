@@ -87,7 +87,7 @@ GitHub Actions (keep-fresh.yml) ──every 10 min──▶ /api/refresh
 node scripts/check-numbers.mjs https://your-deployed-site
 ```
 
-Every checked number on the page carries `data-n` (what it is) and `data-v` (its raw value). The script asks the site to refresh, reads the page and the API at the same moment, works each number out again from the API (including every page of both task lists), checks that the text shown is that value, and passes only if at least 20 numbers all match. CI runs it on every push.
+Every checked number on the page carries `data-n` (what it is) and `data-v` (its raw value). For each try the script reads the API, makes the site rebuild its snapshot (`/api/refresh`), reads the page, and reads the API again; every number is worked out again from the API (including every page of both task lists) and must lie between what the API said just before and just after the rebuild, and the text shown must be that value. It passes only if at least 20 numbers all match on one try. CI runs it on every push.
 
 ## Run locally
 
@@ -110,7 +110,7 @@ Node 20 or newer.
 
 ## Stack
 
-Next.js 15 (App Router) and React 19. Charts are hand-drawn SVG: no chart library, no analytics, no wallet code, no cookies. Share images are made with `next/og`.
+Next.js 15 (App Router) and React 19. Charts are hand-drawn SVG: no chart library, no analytics, no wallet code, no cookies. Share images are made with `next/og`. The brand fonts are self-hosted in `app/fonts/` (Latin subsets made from the brand kit files by `.github/workflows/fonts.yml`), so a build needs no font service.
 
 ## Licence
 
