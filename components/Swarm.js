@@ -34,10 +34,9 @@ function Hive({ t, asset, index }) {
           const ang = k * GOLDEN + index;
           const x = C + rad * Math.cos(ang), y = C + rad * Math.sin(ang);
           const col = recency(d.m);
-          const fromX = Math.cos(ang) * 120, fromY = Math.sin(ang) * 120;
           return (
             <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={dotR} fill={col.fill} className="bee"
-              style={{ '--fx': `${fromX.toFixed(0)}px`, '--fy': `${fromY.toFixed(0)}px`, animationDelay: `${((i / Math.max(1, n)) * 1.6).toFixed(2)}s` }}>
+              style={{ animationDelay: `${((i / Math.max(1, n)) * 1.6).toFixed(1)}s` }}>
               <title>{`${d.a} · ${ago(d.m)} before the snapshot`}</title>
             </circle>
           );

@@ -19,7 +19,7 @@ function fit(options, width) {
 function layout(flow, W, asset) {
   const narrow = W < 600;
   const TOP = 26; // room for the column headings
-  const H = (narrow ? 470 : 480);
+  const H = 480;
   const NODE = narrow ? 8 : 12, GAP = narrow ? 6 : 8, LGAP = 34;
   const labelW = Math.round(narrow ? Math.max(96, W * 0.27) : Math.min(230, W * 0.23));
   const x0 = labelW + 8;
@@ -120,7 +120,7 @@ export default function Flow({ chains, meta }) {
         </span>
       </div>
       <div className="chart flow-wrap" ref={ref}>
-        <svg className="flow-svg" width={g.W} height={g.H} viewBox={`0 0 ${g.W} ${g.H}`} role="img"
+        <svg className="flow-svg" width={g.W} height={g.H} viewBox={`0 0 ${g.W} ${g.H}`} style={{ height: g.H }} role="img"
           aria-label={`Reward money on ${m.name}: from the posters who put it up to the wallets that won it`}>
           <text x={g.x0 + g.NODE} y={11} textAnchor="end" className="lbl-head">Posters</text>
           <text x={g.x1} y={11} className="lbl-head">Winners</text>

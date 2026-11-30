@@ -21,7 +21,7 @@ export default function LiveAge({ asOf, label, maxAgeMin }) {
     <span className="asof" data-asof={asOf}>
       <span className="dot" />
       Data as of <time className="mono" dateTime={asOf}>{label}</time>
-      {min != null && <span className="mono">· {min === 0 ? 'under a minute' : `${min} min`} ago</span>}
+      <span className="mono" style={{ visibility: min == null ? 'hidden' : 'visible' }}>· {min == null ? '0 min' : min === 0 ? 'under a minute' : `${min} min`} ago</span>
     </span>
   );
 }
