@@ -26,6 +26,13 @@ for (const w of WIDTHS) {
   await p.goto(`${base}/`, { waitUntil: 'networkidle' });
   await p.waitForTimeout(800);
   await p.screenshot({ path: `${out}/home-top-${w}.png` });
+  report[`lcp-${w}`] = await p.evaluate(() => new Promise((res) => {
+    new PerformanceObserver((l) => {
+      const e = l.getEntries().at(-1);
+      res({ ms: Math.round(e.startTime), size: e.size, el: e.element ? `${e.element.tagName}.${e.element.className} "${(e.element.textContent || '').slice(0, 40)}"` : e.url });
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+    setTimeout(() => res(null), 2000);
+  }));
   await p.screenshot({ path: `${out}/home-full-${w}.png`, fullPage: true });
   const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (ov > 0) report.overflow.push(`${w}px: page is ${ov}px wider than the screen`);

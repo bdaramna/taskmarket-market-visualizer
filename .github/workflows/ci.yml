@@ -44,6 +44,8 @@ jobs:
         run: |
           curl -s -o /dev/null -w "home %{http_code} %{time_total}s\n" "$TARGET/"
           curl -s -o /dev/null -w "home again %{http_code} %{time_total}s\n" "$TARGET/"
+          curl -s -o home.html "$TARGET/"; echo "home HTML $(wc -c < home.html) bytes, gzip $(gzip -c home.html | wc -c) bytes"
+          node -e 'const h=require("fs").readFileSync("home.html","utf8");const i=h.indexOf("self.__next_f");console.log("markup before flight data:",i,"flight data:",h.length-i)'
           curl -s "$TARGET/api/data" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log("asOf",d.asOf,"buildMs",d.buildMs,"bytes",s.length,"feed events",d.speed.firstEntry.events)})'
       - name: 20+ displayed numbers match the live API
         run: |
