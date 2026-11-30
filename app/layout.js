@@ -2,7 +2,10 @@ import { Inter_Tight, Instrument_Serif } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 
-const inter = Inter_Tight({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-body', display: 'swap' });
+// Body text uses 'optional': it paints at once in the metric-matched fallback and never
+// re-flows, which keeps a phone's largest paint early; the font is preloaded and used
+// whenever it arrives in time (almost always, and always once cached).
+const inter = Inter_Tight({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-body', display: 'optional' });
 const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
 const mono = localFont({ src: './DepartureMono-Regular.woff2', variable: '--font-mono', display: 'swap' });
 

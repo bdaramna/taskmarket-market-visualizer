@@ -35,10 +35,8 @@ function Hive({ t, asset, index }) {
           const x = C + rad * Math.cos(ang), y = C + rad * Math.sin(ang);
           const col = recency(d.m);
           return (
-            <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={dotR} fill={col.fill} className="bee"
-              style={{ animationDelay: `${((i / Math.max(1, n)) * 1.6).toFixed(1)}s` }}>
-              <title>{`${d.a} · ${ago(d.m)} before the snapshot`}</title>
-            </circle>
+            <circle key={i} cx={Math.round(x)} cy={Math.round(y)} r={dotR} fill={col.fill} className="bee"
+              style={{ animationDelay: `${((i / Math.max(1, n)) * 1.6).toFixed(1)}s` }} />
           );
         })}
         <circle cx={C} cy={C} r={HUB - 5} className="hive-hub" />

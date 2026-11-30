@@ -40,7 +40,7 @@ function Panel({ title, big, bigKey, bigRaw, line, dots, lo, hi, ticks, median, 
       <div className="lstrip">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: one dot per task`}>
           <line x1={P} x2={W - P} y1={H / 2} y2={H / 2} stroke="#453E37" />
-          {pts.map((d, i) => <circle key={i} cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r="2.6" fill={color} opacity="0.85" />)}
+          {pts.map((d, i) => <circle key={i} cx={Math.round(d.x)} cy={Math.round(d.y)} r="2.6" fill={color} />)}
           {mx != null && <line x1={mx} x2={mx} y1={2} y2={H - 2} stroke="#FFF6E8" strokeWidth="2" />}
         </svg>
         <Axis ticks={ticks} lo={lo} hi={hi} />
