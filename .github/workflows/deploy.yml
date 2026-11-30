@@ -1,0 +1,50 @@
+# Optional: deploys through Vercel from GitHub Actions once a VERCEL_TOKEN repository secret
+# exists (until then every run stops at the first step and does nothing).
+# - Any branch: a preview deployment, then the 20-number check and the share-card check on it.
+# - main: the same preview and checks first; production only if they pass; then the
+#   number check again on production. Vercel's own Git integration is an alternative.
+name: deploy
+on:
+  push:
+    branches: [main, 'upgrade-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PROJECT: ${{ vars.VERCEL_PROJECT || 'taskmarket-market-visualizer' }}
+    steps:
+      - name: Token present?
+        id: gate
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then echo "No VERCEL_TOKEN secret: nothing to deploy."; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          node-version: 20
+      - name: Preview deployment
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          npx --yes vercel@39.1.1 link --yes --project "$PROJECT" --token "$VERCEL_TOKEN"
+          url=$(npx --yes vercel@39.1.1 deploy --yes --token "$VERCEL_TOKEN")
+          echo "PREVIEW=$url" >> "$GITHUB_ENV"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the preview
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          node scripts/check-numbers.mjs "$PREVIEW" --min 20 --tries 3
+          node scripts/ci/og-check.mjs "$PREVIEW"
+      - name: Production (main only, after the checks above passed)
+        if: steps.gate.outputs.go == 'yes' && github.ref == 'refs/heads/main'
+        run: |
+          npx --yes vercel@39.1.1 deploy --prod --yes --token "$VERCEL_TOKEN"
+          node scripts/check-numbers.mjs "${{ vars.SITE_URL }}" --min 20 --tries 3

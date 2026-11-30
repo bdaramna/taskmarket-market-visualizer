@@ -1,19 +1,63 @@
-# Requests the live site every 15 minutes so the server rebuilds it from fresh data
-# even when nobody is visiting. Set the repository variable SITE_URL to the live URL.
+# Keeps the live site's data fresh with no visitors.
+# GitHub delays or skips schedules on quiet repos (we saw gaps of 4 to 8 hours between
+# runs of a 15-minute schedule), so one long job calls the site's refresh route and reads
+# every page on a fixed clock for about 5 h 40 min, then starts its own successor.
+# The schedule only restarts the loop if it ever stops. Plain reads of public pages; no secrets.
 name: keep-fresh
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
-permissions: {}
+    inputs:
+      every:
+        description: Seconds between refreshes
+        required: false
+        default: '600'
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: keep-fresh
+  cancel-in-progress: false
 jobs:
-  ping:
+  keep:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     if: ${{ vars.SITE_URL != '' }}
+    env:
+      SITE: ${{ vars.SITE_URL }}
+      EVERY: ${{ inputs.every || '600' }}
     steps:
-      - name: Request the page and the feed
+      - name: Refresh and read every page on a fixed clock
         run: |
-          curl -fsS -o /dev/null -w "page %{http_code} %{time_total}s\n" "${{ vars.SITE_URL }}/"
-          sleep 20
-          curl -fsS -o /dev/null -w "page again %{http_code} %{time_total}s\n" "${{ vars.SITE_URL }}/"
-          curl -fsS -o /dev/null -w "feed %{http_code}\n" "${{ vars.SITE_URL }}/api/feed"
+          paths="/ /view/flow /view/swarm /view/speed /view/growth /view/numbers /view/trends /view/posters /view/modes /view/crowding /view/heatmap /view/feed /api/data /api/feed"
+          end=$(( $(date +%s) + 340*60 ))
+          warm() {
+            # Ask for a rebuild if the snapshot is older than the interval, then read each page
+            # twice: the first read starts a rebuild of anything stale, the second checks it.
+            curl -s --max-time 60 "$SITE/api/refresh" || true; echo
+            for p in $paths; do curl -s -o /dev/null --max-time 30 "$SITE$p" || true; done
+            sleep 20
+            for p in $paths; do
+              code=$(curl -s -o body.txt --max-time 30 -w '%{http_code}' "$SITE$p" || echo 000)
+              asof=$(grep -o '"asOf":"[^"]*"' body.txt | head -1 | cut -d'"' -f4)
+              [ -z "$asof" ] && asof=$(grep -o 'data-asof="[^"]*"' body.txt | head -1 | cut -d'"' -f2)
+              [ -z "$asof" ] && asof=$(grep -o 'Data as of <span[^>]*>[^<]*' body.txt | head -1 | sed 's/.*>//; s/ UTC//')
+              age=""; if [ -n "$asof" ]; then t=$(date -u -d "$asof" +%s 2>/dev/null) && age=$(( $(date +%s) - t ))s; fi
+              echo "$(date -u +%H:%M:%S) $code $p ${asof:+as of $asof ($age old)}"
+            done
+          }
+          while [ "$(date +%s)" -lt "$end" ]; do
+            warm
+            # Follow the interval the site itself states (freshness.refreshMin in /api/data).
+            m=$(curl -s --max-time 30 "$SITE/api/data" | grep -o '"refreshMin":[0-9]*' | head -1 | cut -d: -f2)
+            [ -n "$m" ] && EVERY=$(( m * 60 ))
+            now=$(date +%s); next=$(( (now / EVERY + 1) * EVERY ))
+            [ "$next" -ge "$end" ] && break
+            sleep $(( next - now ))
+          done
+      - name: Start the next loop
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keep-fresh.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f every="$EVERY" || true

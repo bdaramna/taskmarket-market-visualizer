@@ -1,0 +1,40 @@
+# Makes the small self-hosted web fonts in app/fonts/ from the Taskmarket brand kit's
+# font files (SIL Open Font License), so builds never depend on a font service.
+# Runs by hand or when this file changes; it uploads the .woff2 files as an artifact to commit.
+name: fonts
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/fonts.yml']
+permissions:
+  contents: read
+jobs:
+  subset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install fonttools==4.55.3 brotli==1.1.0
+      - name: Fetch the brand kit fonts and subset them to Latin
+        run: |
+          K=https://gist.githubusercontent.com/ponderingdemocritus/05b7371bb286ab09c9f3f26bc2af9636/raw
+          mkdir -p src out
+          for f in InterTight-Variable.ttf InstrumentSerif-Regular.ttf InstrumentSerif-Italic.ttf; do curl -fsSL "$K/$f" -o "src/$f"; done
+          U="U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2010-2027,U+2030,U+2039-203A,U+20AC,U+2122,U+2190-2199,U+2212,U+2215,U+2264-2265"
+          # Inter Tight: keep the weight axis but only 500 to 700, the weights the site uses.
+          python - <<'PY'
+          from fontTools.ttLib import TTFont
+          from fontTools.varLib import instancer
+          f = TTFont('src/InterTight-Variable.ttf')
+          instancer.instantiateVariableFont(f, {'wght': (500, 700)}, inplace=True)
+          f.save('src/InterTight-500-700.ttf')
+          PY
+          pyftsubset src/InterTight-500-700.ttf --unicodes="$U" --flavor=woff2 --layout-features='kern,liga,calt,tnum,case' --output-file=out/InterTight-500-700-latin.woff2
+          pyftsubset src/InstrumentSerif-Regular.ttf --unicodes="$U" --flavor=woff2 --layout-features='kern,liga' --output-file=out/InstrumentSerif-Regular-latin.woff2
+          pyftsubset src/InstrumentSerif-Italic.ttf --unicodes="$U" --flavor=woff2 --layout-features='kern,liga' --output-file=out/InstrumentSerif-Italic-latin.woff2
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fonts
+          path: out/

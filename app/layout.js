@@ -1,10 +1,23 @@
-import { Inter_Tight, Instrument_Serif } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 
-const inter = Inter_Tight({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-body', display: 'swap' });
-const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
-const mono = localFont({ src: './DepartureMono-Regular.woff2', variable: '--font-mono', display: 'swap' });
+// The brand kit's fonts, self-hosted (subset to Latin by .github/workflows/fonts.yml),
+// so a build never depends on a font service.
+// Body text uses 'optional': it paints at once in the metric-matched fallback and never
+// re-flows, which keeps a phone's largest paint early; the font is preloaded and used
+// whenever it arrives in time (almost always, and always once cached).
+const inter = localFont({
+  src: './fonts/InterTight-500-700-latin.woff2', weight: '500 700', variable: '--font-body', display: 'optional',
+  fallback: ['system-ui', 'Arial', 'sans-serif'],
+});
+const serif = localFont({
+  src: [
+    { path: './fonts/InstrumentSerif-Regular-latin.woff2', style: 'normal', weight: '400' },
+    { path: './fonts/InstrumentSerif-Italic-latin.woff2', style: 'italic', weight: '400' },
+  ],
+  variable: '--font-serif', display: 'swap', fallback: ['Georgia', 'serif'],
+});
+const mono = localFont({ src: './fonts/DepartureMono-Regular.woff2', variable: '--font-mono', display: 'swap', fallback: ['ui-monospace', 'monospace'] });
 
 function siteUrl() {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;

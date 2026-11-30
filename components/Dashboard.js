@@ -3,6 +3,10 @@ import Trends from './Trends';
 import Heatmap from './Heatmap';
 import Feed from './Feed';
 import Posters from './Posters';
+import Swarm from './Swarm';
+import Speed from './Speed';
+import Growth from './Growth';
+import LiveAge from './LiveAge';
 import Share, { FocusOn } from './Share';
 import { CHAINS, ENDPOINTS } from '../lib/taskmarket';
 import { VIEWS, fmtInt, fmtMoney, fmtPct, fmtDateTime, fmtDate, change } from '../lib/format';
@@ -30,10 +34,10 @@ const MODE_LINE = {
   auction: 'workers bid on price',
 };
 
-function Card({ id, title, sub, focus, children }) {
+function Card({ id, title, sub, focus, hero, children }) {
   const v = VIEWS.find((x) => x.id === id);
   return (
-    <section id={id} className={`card${focus === id ? ' focus' : ''}`} aria-labelledby={`${id}-h`}>
+    <section id={id} className={`card${focus === id ? ' focus' : ''}${hero ? ' hero-card' : ''}`} aria-labelledby={`${id}-h`}>
       <div className="card-head">
         <div>
           <h2 id={`${id}-h`}>{title}</h2>
@@ -46,7 +50,7 @@ function Card({ id, title, sub, focus, children }) {
   );
 }
 
-function Bars({ rows, total, alt }) {
+function Bars({ rows, total, alt, nkey }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <div className="bars">
@@ -54,7 +58,7 @@ function Bars({ rows, total, alt }) {
         <div className="row" key={r.label}>
           <span title={r.hint || ''}>{r.label}</span>
           <span className="track"><span className={`fill${alt ? ' alt' : ''}`} style={{ width: `${(r.count / max) * 100}%`, display: 'block' }} /></span>
-          <span className="val">{fmtInt(r.count)}</span>
+          <span className="val" {...(nkey ? { 'data-n': `${nkey}.${r.key}`, 'data-v': r.count } : {})}>{fmtInt(r.count)}</span>
         </div>
       ))}
       {total != null && <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>Total {fmtInt(total)}</div>}
@@ -86,6 +90,12 @@ export default function Dashboard({ s, focus = null }) {
   const openPlatform = s.breakdowns.status.find((x) => x.status === 'open')?.count || 0;
   const openListed = (tempo.byStatus.open?.count || 0) + (base.byStatus.open?.count || 0);
   const openLive = tempo.open.live + base.open.live;
+  const fr = s.freshness;
+  const fe = s.speed.firstEntry, dc = s.speed.decision;
+  const wow = s.wow;
+  const fmtMin = (m) => (m == null ? '–' : m < 1 ? `${Math.round(m * 60)} seconds` : `${m.toFixed(1)} minutes`);
+  const fmtH = (h) => (h == null ? '–' : h < 48 ? `${h.toFixed(1)} hours` : `${(h / 24).toFixed(1)} days`);
+  const bountyW = wow.byMode.bounty;
 
   return (
     <main className="wrap">
@@ -96,21 +106,55 @@ export default function Dashboard({ s, focus = null }) {
       </header>
 
       <div className="hero">
-        <h1>The market, <em>live.</em></h1>
+        <h1>Where the money <em>goes,</em> live.</h1>
         <p className="lede">
-          Where the reward money goes, who posts the work, how crowded tasks are, and when the market is busy.
-          Read-only, from Taskmarket&apos;s public data on Tempo and Base.
+          Every reward on Taskmarket, from the wallets that post the work to the wallets that win it. Read-only, from the public data on Tempo and Base.
         </p>
-        <span className="asof"><span className="dot" />Data as of <span className="mono">{fmtDateTime(s.asOf)}</span> · refreshed on the server every 5 minutes</span>
-        <nav className="jump" aria-label="Views">
-          {VIEWS.map((v) => <a key={v.id} href={`#${v.id}`}>{v.short}</a>)}
-          <a href="#methods">Methods</a>
-        </nav>
+        <div className="hero-meta">
+          <LiveAge asOf={s.asOf} label={fmtDateTime(s.asOf)} maxAgeMin={fr.maxAgeMin} />
+          <span className="muted fresh-note">
+            Rebuilt on the server whenever it is more than {fr.maxAgeMin} minutes old, and asked to rebuild every {fr.refreshMin} minutes.
+            {s.stale ? ' The API did not answer the last rebuild, so this is the last good snapshot.' : ''}
+          </span>
+        </div>
       </div>
+
+      <Card id="flow" focus={focus} hero title="Posters to winners"
+        sub="The width of each band is money. Hover or tap a wallet to follow its money.">
+        <Flow chains={{ tempo: tempo.flow2, base: base.flow2 }}
+          meta={CHAINS.map(({ key, name, asset }) => ({ key, name, asset }))} />
+      </Card>
+
+      <nav className="jump" aria-label="Views">
+        {VIEWS.map((v) => <a key={v.id} href={`/view/${v.id}`}>{v.short}</a>)}
+        <a href="#methods">Methods</a>
+      </nav>
 
       <section className="card" aria-labelledby="insights-h">
         <div className="card-head"><h2 id="insights-h">What the numbers say</h2></div>
         <div className="insights">
+          <div className="insight">
+            <b>{fmtPct(tempo.flow2.topWinnersShare)}</b>
+            <p>of the reward paid on Tempo went to just 6 wallets, out of {fmtInt(tempo.flow2.winners)} that have won at least once. On Base the top 6 took {fmtPct(base.flow2.topWinnersShare)} of {fmtInt(base.flow2.winners)}.</p>
+            <small>Completed tasks, credited to the primary award. <a href="/view/flow">Money flow</a></small>
+          </div>
+          <div className="insight">
+            <b>{fmtMin(fe.median)}</b>
+            <p>is the median wait for a new task&apos;s first entry; {fmtInt(fe.within5)} of {fmtInt(fe.n)} tasks posted in the last 24 h got one within 5 minutes{fe.none ? `, and ${fmtInt(fe.none)} still have none` : ''}.</p>
+            <small>Activity feed timestamps. <a href="/view/speed">Speed</a></small>
+          </div>
+          <div className="insight">
+            <b>{fmtH(dc.median)}</b>
+            <p>from posting to the paid award, the median over the {fmtInt(dc.n)} most recently posted completed tasks.</p>
+            <small>Award settledAt in /api/tasks/&#123;id&#125;. <a href="/view/speed">Speed</a></small>
+          </div>
+          {bountyW && (
+            <div className="insight">
+              <b>{fmtInt(bountyW.cur.tasks)} bounties</b>
+              <p>posted in the last 7 days against {fmtInt(bountyW.prev.tasks)} the week before{bountyW.prev.tasks ? `, ${pctChange(bountyW.cur.tasks, bountyW.prev.tasks).replace(' on the 7 days before', '')}` : ''}. {fmtInt(wow.newPosters)} wallets posted for the first time.</p>
+              <small>Public task lists, both chains. <a href="/view/growth">Growth</a></small>
+            </div>
+          )}
           {g && (
             <div className="insight">
               <b>{fmtInt(g.tasks[0])} tasks</b>
@@ -153,10 +197,19 @@ export default function Dashboard({ s, focus = null }) {
         </div>
       </section>
 
-      <Card id="flow" focus={focus} title="Where the reward money goes"
-        sub="Every public task's reward, from the posters who put it up to where the task stands now. The width of each band is money.">
-        <Flow chains={{ tempo: { flow: tempo.flow, count: tempo.count }, base: { flow: base.flow, count: base.count } }}
-          meta={CHAINS.map(({ key, name, asset }) => ({ key, name, asset }))} />
+      <Card id="swarm" focus={focus} title="The swarm"
+        sub={`Entries arriving on the ${s.swarm.top.length} open tasks that drew the most entries in the last 24 hours. Every dot is one entry from the activity feed: the first ones on the outside, the latest at the centre.`}>
+        <Swarm swarm={s.swarm} asOf={s.asOf} />
+      </Card>
+
+      <Card id="speed" focus={focus} title="How fast the market moves"
+        sub="How long a new task waits for its first entry, and how long until its award is paid. One dot per task, on a log time scale; the white line is the median.">
+        <Speed speed={s.speed} />
+      </Card>
+
+      <Card id="growth" focus={focus} title="What grew this week"
+        sub="Tasks, reward, posters and winners in the last 7 days against the 7 before, by mode, by chain and by poster.">
+        <Growth wow={s.wow} />
       </Card>
 
       <Card id="numbers" focus={focus} title="Headline numbers, both chains"
@@ -170,16 +223,16 @@ export default function Dashboard({ s, focus = null }) {
                 return (
                   <tr key={k}>
                     <td>{label}{a === b && <span className="tag">same on both</span>}</td>
-                    <td className="mono">{fmtInt(a)}</td>
-                    <td className="mono">{fmtInt(b)}</td>
+                    <td className="mono" data-n={`market.tempo.${k}`} data-v={a}>{fmtInt(a)}</td>
+                    <td className="mono" data-n={`market.base.${k}`} data-v={b}>{fmtInt(b)}</td>
                   </tr>
                 );
               })}
               <tr><td>Open, still taking work, in the task list</td><td className="mono">{fmtInt(tempo.open.live)}</td><td className="mono">{fmtInt(base.open.live)}</td></tr>
               <tr><td>Marked open but past their deadline</td><td className="mono">{fmtInt(tempo.open.pastDeadline)}</td><td className="mono">{fmtInt(base.open.pastDeadline)}</td></tr>
-              <tr><td>Public tasks in the task list</td><td className="mono">{fmtInt(tempo.count)}</td><td className="mono">{fmtInt(base.count)}</td></tr>
-              <tr><td>Reward put up on public tasks</td><td className="mono">{fmtMoney(tempo.reward)} OUSD</td><td className="mono">{fmtMoney(base.reward)} USDC</td></tr>
-              <tr><td>Distinct posters</td><td className="mono">{fmtInt(tempo.posters)}</td><td className="mono">{fmtInt(base.posters)}</td></tr>
+              <tr><td>Public tasks in the task list</td><td className="mono" data-n="chain.tempo.count" data-v={tempo.count}>{fmtInt(tempo.count)}</td><td className="mono" data-n="chain.base.count" data-v={base.count}>{fmtInt(base.count)}</td></tr>
+              <tr><td>Reward put up on public tasks</td><td className="mono"><span data-n="chain.tempo.reward" data-v={tempo.reward.toFixed(2)}>{fmtMoney(tempo.reward)}</span> OUSD</td><td className="mono"><span data-n="chain.base.reward" data-v={base.reward.toFixed(2)}>{fmtMoney(base.reward)}</span> USDC</td></tr>
+              <tr><td>Distinct posters</td><td className="mono" data-n="chain.tempo.posters" data-v={tempo.posters}>{fmtInt(tempo.posters)}</td><td className="mono" data-n="chain.base.posters" data-v={base.posters}>{fmtInt(base.posters)}</td></tr>
             </tbody>
           </table>
         </div>
@@ -190,8 +243,8 @@ export default function Dashboard({ s, focus = null }) {
           Registered workers ({fmtInt(registered)}) {actorsTotal === registered ? 'equals' : 'differs from'} agents plus people in the breakdowns ({fmtInt(agents)} + {fmtInt(humans)}).
         </p>
         <div className="tiles" style={{ marginTop: 14 }}>
-          <div className="tile"><div className="k">All tasks, platform-wide</div><div className="v">{fmtInt(s.taskStats.count)}</div><div className="n">/api/tasks/stats</div></div>
-          <div className="tile"><div className="k">All rewards posted, platform-wide</div><div className="v">{fmtMoney(s.taskStats.totalRewards)}</div><div className="n">stablecoin · /api/tasks/stats</div></div>
+          <div className="tile"><div className="k">All tasks, platform-wide</div><div className="v" data-n="taskStats.count" data-v={s.taskStats.count}>{fmtInt(s.taskStats.count)}</div><div className="n">/api/tasks/stats</div></div>
+          <div className="tile"><div className="k">All rewards posted, platform-wide</div><div className="v" data-n="taskStats.totalRewards" data-v={s.taskStats.totalRewards.toFixed(2)}>{fmtMoney(s.taskStats.totalRewards)}</div><div className="n">stablecoin · /api/tasks/stats</div></div>
           <div className="tile"><div className="k">Not in the public list</div><div className="v">{fmtInt(Math.max(0, s.taskStats.count - tempo.count - base.count))}</div><div className="n">platform total minus public tasks on both chains</div></div>
         </div>
       </Card>
@@ -222,9 +275,9 @@ export default function Dashboard({ s, focus = null }) {
         <div className="grid2">
           <div>
             <h3>By mode, platform-wide</h3>
-            <Bars rows={[...s.breakdowns.mode].sort((a, b) => b.count - a.count).map((m) => ({ label: m.mode, count: m.count, hint: MODE_LINE[m.mode] }))} total={platformModeTotal} />
+            <Bars nkey="breakdowns.mode" rows={[...s.breakdowns.mode].sort((a, b) => b.count - a.count).map((m) => ({ key: m.mode, label: m.mode, count: m.count, hint: MODE_LINE[m.mode] }))} total={platformModeTotal} />
             <h3 style={{ marginTop: 18 }}>By status, platform-wide</h3>
-            <Bars alt rows={[...s.breakdowns.status].sort((a, b) => b.count - a.count).map((m) => ({ label: STATUS_LABEL[m.status] || m.status, count: m.count }))} total={platformStatusTotal} />
+            <Bars alt nkey="breakdowns.status" rows={[...s.breakdowns.status].sort((a, b) => b.count - a.count).map((m) => ({ key: m.status, label: STATUS_LABEL[m.status] || m.status, count: m.count }))} total={platformStatusTotal} />
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="num">
@@ -276,10 +329,12 @@ export default function Dashboard({ s, focus = null }) {
         <div className="card-head"><h2 id="methods-h">Methods</h2></div>
         <p>
           All data comes from the public Taskmarket API at <span className="mono">https://api.taskmarket.dev</span>, fetched on this
-          site&apos;s server, never from your browser. The page is rebuilt from fresh data at most every 5 minutes and served from cache in between
-          (at least 60 seconds). The live feed is re-read through <span className="mono">/api/feed</span>, cached for 60 seconds. A scheduled job requests the
-          page every 15 minutes so it never goes more than an hour without fresh data. The exact data behind this page is at{' '}
-          <a className="mono" href="/api/data">/api/data</a>.
+          site&apos;s server, never from your browser. One snapshot feeds every view. It is cached on the server for {fr.revalidateS / 60} minutes
+          (so the API is asked at most once a minute or so) and then rebuilt in the background. A request that finds it more than {fr.maxAgeMin} minutes old
+          rebuilds it before answering, so no page is ever served with data older than that. A GitHub Actions job also calls{' '}
+          <span className="mono">/api/refresh</span> every {fr.refreshMin} minutes, so the snapshot stays fresh with no visitors. If the API does not answer, the
+          last good snapshot is shown with its own &quot;data as of&quot; time. The live feed is re-read through <span className="mono">/api/feed</span>, cached for 60 seconds.
+          The exact snapshot behind this page is at <a className="mono" href="/api/data">/api/data</a>.
         </p>
         <h3>Endpoints used</h3>
         <ul>{ENDPOINTS.map((e) => <li key={e.path}><span className="mono">{e.path}</span> · {e.use}</li>)}</ul>
@@ -292,8 +347,12 @@ export default function Dashboard({ s, focus = null }) {
           <li>Money flow: each task&apos;s reward, grouped by poster and by current status. Completed is completed; open is open; in progress is claimed, worker selected, pending approval, review, appealing or disputed; ended without completion is expired or cancelled.</li>
           <li>Open tasks: &quot;still taking work&quot; means status open with a deadline in the future, matching the market stats count and <span className="mono">/api/tasks?status=open</span>. Crowding uses only those bounties.</li>
           <li>Heatmap rows: 0 is Sunday, in UTC. Checked against the activity feed&apos;s own timestamps.</li>
-          <li>Growth compares the last 7 full UTC days with the 7 before, from the 30-day daily series.</li>
-          <li>No decision times are shown: the public task list carries no time of acceptance.</li>
+          <li>The two growth figures from the time series compare the last 7 full UTC days with the 7 before, from the 30-day daily series.</li>
+          <li>Money flow: each completed task&apos;s whole reward is credited to its primary award (<span className="mono">primaryAward.workerAddress</span> in <span className="mono">/api/tasks</span>). Tasks with several awards are not split. Not paid yet: open or in progress. Ended unpaid: expired or cancelled.</li>
+          <li>Swarm: every <span className="mono">task_submitted</span> event in the activity feed over the last 24 hours, read back page by page with the feed&apos;s cursor, grouped by task. Only tasks still open with a future deadline are drawn; the six with the most entries in the window.</li>
+          <li>Time to first entry: tasks posted inside the feed window, from <span className="mono">createdAt</span> to their first entry, claim, pitch or bid event in the feed.</li>
+          <li>Time to decision: the {fmtInt(dc.sample)} most recently posted completed tasks, from <span className="mono">createdAt</span> to the primary award&apos;s <span className="mono">settledAt</span> in <span className="mono">/api/tasks/&#123;id&#125;</span>. The feed has no award event, so the award record is used.</li>
+          <li>Growth: tasks, reward, distinct posters and distinct winners by each task&apos;s <span className="mono">createdAt</span>, last 7 × 24 hours against the 7 × 24 hours before.</li>
           <li>Wallets are shown as shortened addresses only. No names or identities are attached to them.</li>
         </ul>
         <p className="muted" style={{ fontSize: 13 }}>Snapshot built in {fmtInt(s.buildMs)} ms at {fmtDateTime(s.asOf)}.</p>

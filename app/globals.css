@@ -165,3 +165,75 @@ footer img { width: 160px; height: auto; display: block; margin-bottom: 10px; }
 
 .grid2 > *, .insights > *, .card-head > div { min-width: 0; }
 html, body { overflow-x: clip; }
+
+/* ---- 2026-11-30 upgrade ---- */
+.hero { padding: 26px 0 4px; }
+.hero h1 { font-size: clamp(40px, 6.4vw, 76px); margin-bottom: 12px; }
+.hero .lede { margin-bottom: 12px; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.fresh-note { font-size: 13px; max-width: 560px; }
+section.card.hero-card { margin-top: 14px; border-color: #5a3240; background: linear-gradient(180deg, rgba(58, 20, 32, .35), var(--panel) 220px); }
+.flow-wrap { width: 100%; }
+.flow-svg { display: block; width: 100%; overflow: visible; }
+.flow-svg .lbl-head { fill: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-family: var(--font-body), sans-serif; }
+.flow-svg g { cursor: pointer; }
+
+/* Swarm */
+.hives { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; }
+@media (max-width: 900px) { .hives { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hive { margin: 0; min-width: 0; }
+.hive svg { display: block; width: 100%; max-width: 260px; margin: 0 auto; height: auto; overflow: visible; }
+.hive figcaption { font-size: 13px; line-height: 1.35; display: grid; gap: 3px; text-align: center; }
+.hive figcaption a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hive figcaption .muted { font-size: 12px; }
+.hive-v { font-family: var(--font-mono), monospace; font-size: 17px; fill: var(--paper); }
+.hive-k { font-size: 10px; fill: var(--muted); }
+.bee { animation: fly 1.1s cubic-bezier(.2, .7, .2, 1) both; transform-box: view-box; transform-origin: 100px 100px; }
+@keyframes fly { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.hourly { margin-top: 18px; }
+.hbars { display: flex; align-items: flex-end; gap: 3px; height: 70px; }
+.hbars span { flex: 1; background: var(--cream); opacity: .8; border-radius: 2px 2px 0 0; min-width: 0; }
+.hbars span:last-child { background: var(--magenta); opacity: 1; }
+.hb-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Speed */
+.speed-big { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+.speed-big b { font-weight: 400; font-size: 34px; color: var(--paper); white-space: nowrap; }
+.speed-big span { font-size: 14px; color: var(--cream); }
+.lstrip { position: relative; margin: 4px 0 26px; }
+.lstrip svg { display: block; width: 100%; height: auto; }
+.laxis { position: absolute; left: 0; right: 0; bottom: -20px; height: 16px; font-size: 11px; color: var(--muted); }
+.laxis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.bars.compact .row { padding: 2px 0; font-size: 13px; }
+.bars.compact .track { height: 10px; }
+
+/* Growth */
+.delta { font-family: var(--font-mono), monospace; font-size: 12px; padding: 1px 5px; border-radius: 5px; margin-left: 4px; white-space: nowrap; }
+.delta.up { color: var(--ground); background: var(--salmon); }
+.delta.down { color: var(--cream); border: 1px solid var(--line); }
+.delta.flat { color: var(--muted); }
+
+@media (max-width: 640px) {
+  .hero { padding-top: 14px; }
+  .hives { gap: 10px; }
+  .hive figcaption { font-size: 12px; }
+  .speed-big { flex-direction: column; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .bee { animation: none; } }
+
+.chain-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.chain-tiles .kv { font-size: 14px; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.chain-tiles .kv .mono { font-size: 17px; }
+@media (max-width: 640px) {
+  .chain-tiles { grid-template-columns: 1fr; }
+  table.num { font-size: 13px; }
+  table.num th, table.num td { padding: 8px 5px; }
+  table.num .delta { display: inline-block; margin: 2px 0 0 4px; }
+}
+.hive-hub { fill: var(--panel); stroke: #453E37; }
+@media (max-width: 640px) {
+  .hero h1 { font-size: 38px; margin-bottom: 8px; }
+  .hero .lede { font-size: 16px; margin-bottom: 10px; }
+  .fresh-note { font-size: 12px; }
+  .top { padding-top: 18px; }
+}
