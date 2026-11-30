@@ -1,0 +1,100 @@
+# Build, run and check the site in CI (never on a laptop): 20+ displayed numbers against the
+# live API, every share card, screenshots of every view at 390/800/1440 px, Lighthouse mobile,
+# and a build from a fresh clone. Run it against a deployed URL with "Run workflow" and a url.
+name: ci
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Deployed site to check instead of a local build (e.g. a Vercel preview)
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}-${{ inputs.url }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TARGET: ${{ inputs.url }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build
+        if: env.TARGET == ''
+        run: npm run build
+      - name: Start the built site
+        if: env.TARGET == ''
+        run: |
+          (npm start -- -p 3000 > server.log 2>&1 &)
+          for i in $(seq 1 60); do curl -fs -o /dev/null http://localhost:3000/api/feed && break; sleep 1; done
+          echo "TARGET=http://localhost:3000" >> "$GITHUB_ENV"
+      - name: First request (builds the snapshot)
+        run: |
+          curl -s -o /dev/null -w "home %{http_code} %{time_total}s\n" "$TARGET/"
+          curl -s -o /dev/null -w "home again %{http_code} %{time_total}s\n" "$TARGET/"
+          curl -s "$TARGET/api/data" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log("asOf",d.asOf,"buildMs",d.buildMs,"bytes",s.length,"feed events",d.speed.firstEntry.events)})'
+      - name: 20+ displayed numbers match the live API
+        run: node scripts/check-numbers.mjs "$TARGET" --min 20 --tries 3 | tee numbers.txt
+      - name: Share cards
+        run: node scripts/ci/og-check.mjs "$TARGET" | tee og.txt
+      - name: Tools for screenshots and Lighthouse (CI only)
+        run: |
+          npm i --no-save --no-audit --no-fund playwright@1.49.1 lighthouse@12.2.1
+          npx playwright install --with-deps chromium
+      - name: Screenshots at 390, 800 and 1440 px
+        run: node scripts/ci/shots.mjs "$TARGET" shots
+      - name: Lighthouse mobile, 3 runs
+        run: |
+          for i in 1 2 3; do
+            npx lighthouse "$TARGET/" --only-categories=performance --output=json --output-path=lh-$i.json \
+              --chrome-flags="--headless=new --no-sandbox" --quiet || true
+          done
+          node scripts/ci/lh-summary.mjs lh-1.json lh-2.json lh-3.json | tee lighthouse.txt
+          head -1 lighthouse.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Server log
+        if: always()
+        run: tail -n 80 server.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks-${{ github.run_id }}
+          path: |
+            shots/
+            numbers.txt
+            og.txt
+            lighthouse.txt
+            lh-*.json
+          retention-days: 14
+
+  fresh-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Fresh clone, install, build (what a new owner does)
+        run: |
+          git clone --depth 1 --branch "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" "https://github.com/$GITHUB_REPOSITORY" fresh
+          cd fresh
+          test -f LICENSE && head -1 LICENSE
+          npm ci
+          npm run build
+      - name: Vercel build of the same clone, offline (the step `npx vercel --prod` runs before uploading)
+        run: |
+          cd fresh
+          mkdir -p .vercel
+          echo '{"projectId":"dry-run","orgId":"dry-run","settings":{"framework":"nextjs"}}' > .vercel/project.json
+          npx --yes vercel@39.1.1 build --yes
+          ls .vercel/output && ls .vercel/output/functions | head -20

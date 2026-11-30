@@ -2,6 +2,8 @@
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The share-card route reads its fonts and logo from ./assets at run time.
+  outputFileTracingIncludes: { '/og/[view]': ['./assets/**'] },
   async headers() {
     return [
       {
